@@ -1,0 +1,156 @@
+{
+  "messages": [
+    {
+      "type": "system",
+      "data": {
+        "content": "You are a ReAct AI agent connected to local tools. When calling tools, inspect the required parameter names and use them precisely.",
+        "additional_kwargs": {},
+        "response_metadata": {},
+        "type": "system",
+        "name": null,
+        "id": "44b03635-5558-4f62-b039-ba8c45fa3585"
+      }
+    },
+    {
+      "type": "human",
+      "data": {
+        "content": "hello",
+        "additional_kwargs": {},
+        "response_metadata": {},
+        "type": "human",
+        "name": null,
+        "id": "b31a9083-873c-41e6-800f-17c38e3e92f1"
+      }
+    },
+    {
+      "type": "ai",
+      "data": {
+        "content": "Hello! How can I assist you today?",
+        "additional_kwargs": {},
+        "response_metadata": {
+          "model": "qwen2.5:3b",
+          "created_at": "2026-07-26T13:44:30.061598211Z",
+          "done": true,
+          "done_reason": "stop",
+          "total_duration": 757563818,
+          "load_duration": 217308190,
+          "prompt_eval_count": 253,
+          "prompt_eval_duration": 93893000,
+          "eval_count": 10,
+          "eval_duration": 442427000,
+          "logprobs": null,
+          "model_name": "qwen2.5:3b",
+          "model_provider": "ollama"
+        },
+        "type": "ai",
+        "name": null,
+        "id": "lc_run--019f9eab-8775-7923-afc8-280af6554f5c-0",
+        "tool_calls": [],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 253,
+          "output_tokens": 10,
+          "total_tokens": 263
+        }
+      }
+    },
+    {
+      "type": "human",
+      "data": {
+        "content": "can you check if radarr is working?",
+        "additional_kwargs": {},
+        "response_metadata": {},
+        "type": "human",
+        "name": null,
+        "id": "9c74debe-eb8d-436e-8104-9ceba6458a32"
+      }
+    },
+    {
+      "type": "ai",
+      "data": {
+        "content": "",
+        "additional_kwargs": {},
+        "response_metadata": {
+          "model": "qwen2.5:3b",
+          "created_at": "2026-07-26T13:45:16.457595712Z",
+          "done": true,
+          "done_reason": "stop",
+          "total_duration": 1216626940,
+          "load_duration": 214649730,
+          "prompt_eval_count": 281,
+          "prompt_eval_duration": 209455000,
+          "eval_count": 17,
+          "eval_duration": 788818000,
+          "logprobs": null,
+          "model_name": "qwen2.5:3b",
+          "model_provider": "ollama"
+        },
+        "type": "ai",
+        "name": null,
+        "id": "lc_run--019f9eac-3ae7-7081-8ff7-be45d1b70553-0",
+        "tool_calls": [
+          {
+            "name": "check_radarr",
+            "args": {},
+            "id": "e2ef9d18-9364-4459-89d8-0e2ca8eb496d",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 281,
+          "output_tokens": 17,
+          "total_tokens": 298
+        }
+      }
+    },
+    {
+      "type": "tool",
+      "data": {
+        "content": "Radarr is online and operational.",
+        "additional_kwargs": {},
+        "response_metadata": {},
+        "type": "tool",
+        "name": null,
+        "id": "a2686418-1859-48e7-88bf-0e45c49dadac",
+        "tool_call_id": "e2ef9d18-9364-4459-89d8-0e2ca8eb496d",
+        "artifact": null,
+        "status": "success"
+      }
+    },
+    {
+      "type": "ai",
+      "data": {
+        "content": "Radarr appears to be online and operational. Everything seems to be functioning as expected. If you need any more assistance, feel free to ask!",
+        "additional_kwargs": {},
+        "response_metadata": {
+          "model": "qwen2.5:3b",
+          "created_at": "2026-07-26T13:45:18.438034602Z",
+          "done": true,
+          "done_reason": "stop",
+          "total_duration": 1968419098,
+          "load_duration": 164197899,
+          "prompt_eval_count": 322,
+          "prompt_eval_duration": 288840000,
+          "eval_count": 30,
+          "eval_duration": 1511488000,
+          "logprobs": null,
+          "model_name": "qwen2.5:3b",
+          "model_provider": "ollama"
+        },
+        "type": "ai",
+        "name": null,
+        "id": "lc_run--019f9eac-3fb4-7970-b970-e056e8bb8ed3-0",
+        "tool_calls": [],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 322,
+          "output_tokens": 30,
+          "total_tokens": 352
+        }
+      }
+    }
+  ],
+  "user_id": "usr_12345",
+  "_last_updated": "2026-07-26T20:45:38.218754"
+}

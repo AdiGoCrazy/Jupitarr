@@ -1,5 +1,8 @@
 import asyncio
+import json
 import logging
+import os
+from datetime import datetime
 from typing import Annotated, Any, Dict, List, TypedDict
 
 from fastmcp import Client
@@ -8,6 +11,7 @@ from langchain_core.messages import (
     HumanMessage,
     SystemMessage,
     ToolMessage,
+    message_to_dict,
 )
 from langchain_core.tools import StructuredTool
 from langchain_ollama import ChatOllama
@@ -24,14 +28,65 @@ MCP_SERVER_URL = "http://127.0.0.1:8000/mcp"
 MODEL_NAME = "qwen2.5:3b"
 
 
+# =====================================================================
+# AGENT STATE DEFINITION
+# =====================================================================
 class AgentState(TypedDict):
     messages: Annotated[List[BaseMessage], add_messages]
+    user_id: str
 
 
+# =====================================================================
+# JSON STATE LOGGER
+# =====================================================================
+async def periodic_state_logger(
+    get_state_fn, filename="agent_state.json", interval=3
+):
+    """
+    Periodically dumps raw AgentState into a JSON file for machine consumption.
+    Uses atomic writes (.tmp file replace) so external scripts never read incomplete data.
+    """
+    temp_filename = f"{filename}.tmp"
+
+    while True:
+        try:
+            current_state: Dict[str, Any] = get_state_fn()
+
+            # Build a fully serializable dictionary
+            serialized_state = {}
+            for key, val in current_state.items():
+                if key == "messages" and isinstance(val, list):
+                    # Convert LangChain BaseMessage objects into standard dicts
+                    serialized_state[key] = [
+                        message_to_dict(msg)
+                        if hasattr(msg, "dict") or hasattr(msg, "type")
+                        else msg
+                        for msg in val
+                    ]
+                else:
+                    serialized_state[key] = val
+
+            # Metadata timestamp
+            serialized_state["_last_updated"] = datetime.now().isoformat()
+
+            # Write to temp file and atomically replace target file
+            with open(temp_filename, "w", encoding="utf-8") as f:
+                json.dump(serialized_state, f, indent=2, ensure_ascii=False)
+
+            os.replace(temp_filename, filename)
+
+        except Exception as e:
+            logger.error(f"[State Logger Error]: {e}")
+
+        await asyncio.sleep(interval)
+
+
+# =====================================================================
+# FASTMCP TO LANGCHAIN TOOL CONVERTER
+# =====================================================================
 def convert_fastmcp_to_langchain_tool(tool, client: Client) -> StructuredTool:
     """Adapts a FastMCP tool dynamically into a LangChain StructuredTool with exact JSON schema parameters."""
 
-    # 1. Safely extract JSON Schema from FastMCP tool instance
     schema = {}
     if hasattr(tool, "inputSchema") and tool.inputSchema:
         schema = tool.inputSchema
@@ -45,7 +100,6 @@ def convert_fastmcp_to_langchain_tool(tool, client: Client) -> StructuredTool:
         properties = getattr(schema, "properties", {})
         required_fields = set(getattr(schema, "required", []))
 
-    # 2. Build precise Pydantic fields
     type_mapping = {
         "string": str,
         "number": float,
@@ -77,16 +131,13 @@ def convert_fastmcp_to_langchain_tool(tool, client: Client) -> StructuredTool:
                 Field(default=None, description=description),
             )
 
-    # Fallback to generic model if no properties extracted
     args_schema = (
         create_model(f"{tool.name}Input", **fields) if fields else None
     )
 
-    # 3. Dynamic execution with positional/fallback argument mapping
     async def _arun(**kwargs):
         expected_params = list(properties.keys())
 
-        # Fallback: Map positional x, y to expected parameter names (e.g., a, b)
         if expected_params and not all(k in kwargs for k in expected_params):
             logger.info(
                 f"[Schema Fix]: Remapping model args {kwargs} to expected schema {expected_params}"
@@ -121,6 +172,9 @@ def convert_fastmcp_to_langchain_tool(tool, client: Client) -> StructuredTool:
     )
 
 
+# =====================================================================
+# MAIN RUN LOOP
+# =====================================================================
 async def run_chat():
     logger.info(f"Connecting to FastMCP Server at {MCP_SERVER_URL}...")
 
@@ -206,51 +260,71 @@ async def run_chat():
             "LangGraph ReAct Agent initialized. Starting interactive terminal session."
         )
 
-        messages: List[BaseMessage] = [
-            SystemMessage(
-                content=(
-                    "You are a ReAct AI agent connected to local tools. "
-                    "When calling tools, inspect the required parameter names and use them precisely."
+        # Initialize full AgentState dictionary with all required keys
+        current_state: AgentState = {
+            "messages": [
+                SystemMessage(
+                    content=(
+                        "You are a ReAct AI agent connected to local tools. "
+                        "When calling tools, inspect the required parameter names and use them precisely."
+                    )
                 )
-            )
-        ]
+            ],
+            "user_id": "usr_12345",  # Explicitly initialized
+        }
 
-        # Welcome banner for a clean chatbot feel
+        # Start background state logger task writing to agent_state.json
+        logger_task = asyncio.create_task(
+            periodic_state_logger(
+                lambda: current_state, filename="agent_state.json", interval=3
+            )
+        )
+
+        # Welcome banner
         print("\n" + "=" * 50)
         print("🤖 AI Chatbot Initialized (Type 'exit' or 'quit' to stop)")
+        print("📁 Dumping state to 'agent_state.json'")
         print("=" * 50)
 
-        while True:
-            try:
-                user_input = input("\nYou: ").strip()
-            except (KeyboardInterrupt, EOFError):
-                print("\nAI: Goodbye!")
-                break
+        try:
+            while True:
+                try:
+                    # Offload blocking input() to a thread so logger continues running
+                    user_input = await asyncio.to_thread(input, "\nYou: ")
+                    user_input = user_input.strip()
+                except (KeyboardInterrupt, EOFError):
+                    print("\nAI: Goodbye!")
+                    break
 
-            if not user_input:
-                continue
-            if user_input.lower() in ("exit", "quit"):
-                logger.info("Exiting application session.")
-                print("AI: Goodbye!")
-                break
+                if not user_input:
+                    continue
+                if user_input.lower() in ("exit", "quit"):
+                    logger.info("Exiting application session.")
+                    print("AI: Goodbye!")
+                    break
 
-            messages.append(HumanMessage(content=user_input))
-            logger.info("[User]: " + user_input)
+                current_state["messages"].append(HumanMessage(content=user_input))
+                logger.info("[User]: " + user_input)
 
-            print("AI: Thinking...", end="\r", flush=True)
+                print("AI: Thinking...", end="\r", flush=True)
 
-            async for event in graph.astream(
-                {"messages": messages}, stream_mode="values"
-            ):
-                messages = event["messages"]
+                # Stream updates and keep current_state synced
+                async for event in graph.astream(
+                    current_state, stream_mode="values"
+                ):
+                    current_state = event
 
-            # Clear the "Thinking..." line
-            print(" " * 20, end="\r")
+                # Clear "Thinking..."
+                print(" " * 20, end="\r")
 
-            # Extract the final AI message and render it
-            last_message = messages[-1]
-            if last_message.content:
-                print(f"AI: {last_message.content}")
+                # Output final message
+                last_message = current_state["messages"][-1]
+                if last_message.content:
+                    print(f"AI: {last_message.content}")
+
+        finally:
+            # Cleanly stop background logging task on exit
+            logger_task.cancel()
 
 
 if __name__ == "__main__":
