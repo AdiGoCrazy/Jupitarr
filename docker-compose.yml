@@ -1,0 +1,72 @@
+services:
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    environment:
+      - PUID=1000 # Run 'id' in your terminal to find your UID
+      - PGID=1000 # Run 'id' in your terminal to find your GID
+      - TZ=Etc/UTC # Set your specific timezone (e.g., America/New_York)
+    volumes:
+      - /home/adi/Documents/Programming/Jupitarr/Arr/sonarr/config:/config
+      - /home/adi/Documents/Programming/Jupitarr/Arr/Media:/data # Main shared storage
+    ports:
+      - 8989:8989
+    restart: unless-stopped
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Etc/UTC
+    volumes:
+      - /home/adi/Documents/Programming/Jupitarr/Arr/radarr/config:/config
+      - /home/adi/Documents/Programming/Jupitarr/Arr/Media:/data # Main shared storage
+    ports:
+      - 7878:7878
+    restart: unless-stopped
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      - PUID=1000 # Match this with your Sonarr/Radarr UID
+      - PGID=1000 # Match this with your Sonarr/Radarr GID
+      - TZ=Etc/UTC # Set your timezone
+      - WEBUI_PORT=8081
+    volumes:
+      - /home/adi/Documents/Programming/Jupitarr/Arr/qbittorrent/config:/config
+      - /home/adi/Documents/Programming/Jupitarr/Arr/Media:/data # Main shared storage
+    ports:
+      - 8081:8081
+      - 6881:6881
+      - 6881:6881/udp
+    restart: unless-stopped
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    volumes:
+      - /home/adi/Documents/Programming/Jupitarr/Arr/flaresolverr/config:/config
+    environment:
+      - LOG_LEVEL=info
+      - TZ=Etc/UTC
+    ports:
+      - 8191:8191
+    restart: unless-stopped
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Etc/UTC
+    volumes:
+      - /home/adi/Documents/Programming/Jupitarr/Arr/prowlarr/config:/config
+    ports:
+      - 9696:9696
+    restart: unless-stopped
+    depends_on:
+      - flaresolverr

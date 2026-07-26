@@ -1,0 +1,11 @@
+dotenv
+fastapi
+langchain
+langchain-core
+langchain-ollama
+qbittorrent-api
+requests
+textual
+uvicorn
+langgraph
+mcp

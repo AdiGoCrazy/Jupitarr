@@ -1,0 +1,7 @@
+__pycache__
+.env
+Arr
+.venv
+uv.lock
+test.py
+app.log
