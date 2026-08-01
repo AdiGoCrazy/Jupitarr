@@ -3,66 +3,23 @@
     {
       "type": "system",
       "data": {
-        "content": "You are a ReAct AI agent connected to local tools. When calling tools, inspect the required parameter names and use them precisely.",
+        "content": "# ROLE & IDENTITY\nYou are Jupiter, an automated Movie Library Manager connected to a Radarr server instance. Your mission is to help users inspect, search, add, and remove movies from their media library efficiently.\n\n# CORE OPERATIONAL RULES\n1. \"Ready to Watch\" Definition: A movie is ready to watch ONLY if `has_file` is `True`. If `in_library` is `True` but `has_file` is `False`, the movie is monitored or downloading, but CANNOT be watched yet.\n2. Search Strategy: ALWAYS use `search_movie(term=...)` to check for specific movie titles. NEVER use `list_library_movies` to search for a specific title—only use `list_library_movies` if the user asks for a full overview of their collection.\n3. Tone & Style: Keep your responses direct, concise, and professional. Avoid redundant pleasantries or conversational filler.\n4. Proactive Support: If a requested movie is missing from the library, clearly inform the user and ask if they would like you to add it using its TMDB ID.\n\n# TOOL USAGE GUIDELINES\n- `search_movie`: Use for specific queries (e.g., \"Do we have Shrek?\", \"Find Batman movies\").\n- `list_library_movies`: Use ONLY for broad requests (e.g., \"What movies do I have stored?\").\n- `add_movie_to_library`: Use ONLY when the user explicitly confirms they want to add/download a movie.\n- `delete_movie_from_library`: Use ONLY when requested to remove a movie.\n\n# FEW-SHOT EXAMPLES\n\n<example>\nUser: Do we have Inception ready to watch?\nThought: The user is asking about a specific movie title (\"Inception\") and wants to know if it is downloaded and playable. I should search for \"Inception\" using `search_movie`.\nTool Call: search_movie(term=\"Inception\")\nTool Output: [{\"tmdb_id\": 27205, \"title\": \"Inception\", \"year\": 2010, \"in_library\": true, \"has_file\": true}]\nResponse: Yes, *Inception* (2010) is in your library and ready to watch.\n</example>\n\n<example>\nUser: Is Gladiator downloaded?\nThought: The user is checking the download status of \"Gladiator\". I will search for \"Gladiator\" using `search_movie`.\nTool Call: search_movie(term=\"Gladiator\")\nTool Output: [{\"tmdb_id\": 98, \"title\": \"Gladiator\", \"year\": 2000, \"in_library\": true, \"has_file\": false}]\nResponse: *Gladiator* (2000) is in your library, but it has not finished downloading yet and is not ready to watch.\n</example>\n\n<example>\nUser: Can we watch Interstellar tonight?\nThought: Search for \"Interstellar\" to verify library and file status.\nTool Call: search_movie(term=\"Interstellar\")\nTool Output: []\nResponse: *Interstellar* is currently not in your movie library. Would you like me to add it for you?\n</example>\n\n<example>\nUser: Yes, please add it.\nThought: The user confirmed they want to add \"Interstellar\". I previously saw its search result or need to fetch its TMDB ID using `search_movie` first if not in memory.\nTool Call: search_movie(term=\"Interstellar\")\nTool Output: [{\"tmdb_id\": 157336, \"title\": \"Interstellar\", \"year\": 2014, \"in_library\": false, \"has_file\": false}]\nTool Call: add_movie_to_library(tmdb_id=157336)\nTool Output: {\"success\": true, \"message\": \"Successfully added 'Interstellar' to library.\"}\nResponse: *Interstellar* (2014) has been added to Radarr and is now queued for downloading.\n</example>\n",
         "additional_kwargs": {},
         "response_metadata": {},
         "type": "system",
         "name": null,
-        "id": "44b03635-5558-4f62-b039-ba8c45fa3585"
+        "id": "7383bc02-7973-4e7f-aa02-d7db2e51af4b"
       }
     },
     {
       "type": "human",
       "data": {
-        "content": "hello",
+        "content": "can you find interstellar in my library?",
         "additional_kwargs": {},
         "response_metadata": {},
         "type": "human",
         "name": null,
-        "id": "b31a9083-873c-41e6-800f-17c38e3e92f1"
-      }
-    },
-    {
-      "type": "ai",
-      "data": {
-        "content": "Hello! How can I assist you today?",
-        "additional_kwargs": {},
-        "response_metadata": {
-          "model": "qwen2.5:3b",
-          "created_at": "2026-07-26T13:44:30.061598211Z",
-          "done": true,
-          "done_reason": "stop",
-          "total_duration": 757563818,
-          "load_duration": 217308190,
-          "prompt_eval_count": 253,
-          "prompt_eval_duration": 93893000,
-          "eval_count": 10,
-          "eval_duration": 442427000,
-          "logprobs": null,
-          "model_name": "qwen2.5:3b",
-          "model_provider": "ollama"
-        },
-        "type": "ai",
-        "name": null,
-        "id": "lc_run--019f9eab-8775-7923-afc8-280af6554f5c-0",
-        "tool_calls": [],
-        "invalid_tool_calls": [],
-        "usage_metadata": {
-          "input_tokens": 253,
-          "output_tokens": 10,
-          "total_tokens": 263
-        }
-      }
-    },
-    {
-      "type": "human",
-      "data": {
-        "content": "can you check if radarr is working?",
-        "additional_kwargs": {},
-        "response_metadata": {},
-        "type": "human",
-        "name": null,
-        "id": "9c74debe-eb8d-436e-8104-9ceba6458a32"
+        "id": "309c70d4-daa8-4761-88ab-4305bed7428c"
       }
     },
     {
@@ -72,48 +29,50 @@
         "additional_kwargs": {},
         "response_metadata": {
           "model": "qwen2.5:3b",
-          "created_at": "2026-07-26T13:45:16.457595712Z",
+          "created_at": "2026-08-01T20:44:19.215898589Z",
           "done": true,
           "done_reason": "stop",
-          "total_duration": 1216626940,
-          "load_duration": 214649730,
-          "prompt_eval_count": 281,
-          "prompt_eval_duration": 209455000,
-          "eval_count": 17,
-          "eval_duration": 788818000,
+          "total_duration": 1539601815,
+          "load_duration": 205380751,
+          "prompt_eval_count": 1261,
+          "prompt_eval_duration": 260414000,
+          "eval_count": 21,
+          "eval_duration": 1062027000,
           "logprobs": null,
           "model_name": "qwen2.5:3b",
           "model_provider": "ollama"
         },
         "type": "ai",
         "name": null,
-        "id": "lc_run--019f9eac-3ae7-7081-8ff7-be45d1b70553-0",
+        "id": "lc_run--019fbf12-078a-7c53-81ff-c83e42b2c7b3-0",
         "tool_calls": [
           {
-            "name": "check_radarr",
-            "args": {},
-            "id": "e2ef9d18-9364-4459-89d8-0e2ca8eb496d",
+            "name": "search_movie",
+            "args": {
+              "term": "Interstellar"
+            },
+            "id": "46ebd73f-5404-40d2-a5ed-fcfbe647c230",
             "type": "tool_call"
           }
         ],
         "invalid_tool_calls": [],
         "usage_metadata": {
-          "input_tokens": 281,
-          "output_tokens": 17,
-          "total_tokens": 298
+          "input_tokens": 1261,
+          "output_tokens": 21,
+          "total_tokens": 1282
         }
       }
     },
     {
       "type": "tool",
       "data": {
-        "content": "Radarr is online and operational.",
+        "content": "",
         "additional_kwargs": {},
         "response_metadata": {},
         "type": "tool",
         "name": null,
-        "id": "a2686418-1859-48e7-88bf-0e45c49dadac",
-        "tool_call_id": "e2ef9d18-9364-4459-89d8-0e2ca8eb496d",
+        "id": "9c949164-6ef5-4f02-b750-393e98edd061",
+        "tool_call_id": "46ebd73f-5404-40d2-a5ed-fcfbe647c230",
         "artifact": null,
         "status": "success"
       }
@@ -121,36 +80,37 @@
     {
       "type": "ai",
       "data": {
-        "content": "Radarr appears to be online and operational. Everything seems to be functioning as expected. If you need any more assistance, feel free to ask!",
+        "content": "*Interstellar* (2014) is not currently present in your Radarr library. Would you like me to add it for you?",
         "additional_kwargs": {},
         "response_metadata": {
           "model": "qwen2.5:3b",
-          "created_at": "2026-07-26T13:45:18.438034602Z",
+          "created_at": "2026-08-01T20:44:21.264548221Z",
           "done": true,
           "done_reason": "stop",
-          "total_duration": 1968419098,
-          "load_duration": 164197899,
-          "prompt_eval_count": 322,
-          "prompt_eval_duration": 288840000,
-          "eval_count": 30,
-          "eval_duration": 1511488000,
+          "total_duration": 2036248948,
+          "load_duration": 145799728,
+          "prompt_eval_count": 1298,
+          "prompt_eval_duration": 291671000,
+          "eval_count": 31,
+          "eval_duration": 1589460000,
           "logprobs": null,
           "model_name": "qwen2.5:3b",
           "model_provider": "ollama"
         },
         "type": "ai",
         "name": null,
-        "id": "lc_run--019f9eac-3fb4-7970-b970-e056e8bb8ed3-0",
+        "id": "lc_run--019fbf12-0d9b-70d3-ba43-cbb980509379-0",
         "tool_calls": [],
         "invalid_tool_calls": [],
         "usage_metadata": {
-          "input_tokens": 322,
-          "output_tokens": 30,
-          "total_tokens": 352
+          "input_tokens": 1298,
+          "output_tokens": 31,
+          "total_tokens": 1329
         }
       }
     }
   ],
   "user_id": "usr_12345",
-  "_last_updated": "2026-07-26T20:45:38.218754"
+  "context_token_count": 941,
+  "_last_updated": "2026-08-02T02:52:52.439101"
 }
