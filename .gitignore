@@ -5,3 +5,5 @@ Arr
 uv.lock
 test.py
 app.log
+agent_state.json
+.gitignore
