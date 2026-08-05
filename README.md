@@ -1,191 +1,212 @@
-Radarr-Agent
+# Radarr-Agent
 
-Radarr-Agent is a privacy-focused, self-hosted, stateful AI agent that acts as an intelligent media library manager. Powered by LangGraph, FastMCP, and local LLMs via Ollama, Radarr-Agent integrates with your local media stack (Radarr, qBittorrent, Prowlarr, FlareSolverr) to help you search, monitor, and manage your movie library through natural language.
+**Radarr-Agent** is an autonomous, self-hosted AI agent architecture designed to manage local media libraries via natural language. Built with **LangGraph**, **FastMCP**, and **Ollama**, Radarr-Agent connects local large language models (LLMs) to a self-hosted Arr stack (**Radarr**, **qBittorrent**, **Prowlarr**, **FlareSolverr**).
 
-Technical Overview & Key Features
+The system features real-time state persistence, accurate ChatML token tracking, asynchronous non-blocking tool invocation, and dynamic MCP-to-LangChain tool remapping.
 
-Local-First & Privacy-Focused: Operates entirely on local hardware using Ollama running Qwen2.5 (3B parameters) and containerized local services.
+---
 
-Model Context Protocol (MCP) Adapter: Dynamically converts tools exposed by a FastMCP server into native LangChain and LangGraph tool wrappers.
+## 1. System Architecture & Workflow
 
-Asynchronous & Non-Blocking Execution: Built with python httpx and asyncio to prevent thread deadlocks during HTTP requests, tool invocation, and streaming.
+Radarr-Agent uses a stateful ReAct (Reasoning + Acting) loop powered by LangGraph. It processes user intent, inspects library state, queries external metadata indexes, and executes media pipeline mutations through Radarr's REST v3 API.
 
-Real-Time State Logging & Atomic File Writes: Periodically serializes active conversation state (agent_state.json) using atomic temporary file replacements (.tmp write prior to os.replace), preventing partial reads by external processes.
+```
+                      +-----------------------------+
+                      |     User CLI Interface      |
+                      +--------------+--------------+
+                                     |
+                                     v
+                      +-----------------------------+
+                      |    LangGraph ReAct Loop     |
+                      |         (agent.py)          |
+                      +--------------+--------------+
+                                     |
+           +-------------------------+-------------------------+
+           |                                                   |
+           v                                                   v
++-----------------------+                           +--------------------+
+|  Ollama Model Engine  |                           | FastMCP Tool Server|
+|      (qwen2.5:3b)     |                           |    (MCP Adapter)   |
++-----------------------+                           +---------+----------+
+                                                              |
+                                                              v
+                                                    +--------------------+
+                                                    | Async Radarr Client|
+                                                    |    (client.py)     |
+                                                    +---------+----------+
+                                                              |
+                                                              v
+                                                    +--------------------+
+                                                    | Docker Media Stack |
+                                                    | Radarr | qBittorr. |
+                                                    | Prowl. | FlareSol. |
+                                                    +--------------------+
+```
 
-Token Usage Calculation: Uses HuggingFace AutoTokenizer configured for Qwen/Qwen2.5-3B to calculate exact ChatML message token counts (+4 tokens per message, +3 primer tokens).
+### Key Technical Mechanisms
 
-Media Library File Awareness: Explicitly distinguishes between movies registered in Radarr (in_library == True) versus movies with downloaded media files ready to play (has_file == True).
+* **Stateful ReAct Loop (`agent.py`)**: Manages conversation history (`AgentState`) using LangGraph message annotations, directing flow conditionally between LLM evaluation and tool execution.
+* **Dynamic FastMCP Conversion (`convert_fastmcp_to_langchain_tool`)**: Maps FastMCP tool input schemas into Pydantic models at runtime, wrapping execution in asynchronous calls to prevent event loop deadlocks.
+* **Exact Token Accounting (`count_qwen_tokens`)**: Uses HuggingFace's `AutoTokenizer` for `Qwen/Qwen2.5-3B` to calculate exact context window usage, accounting for ChatML format headers (`<|im_start|>`, `<|im_end|>`) and tool call JSON payloads.
+* **Atomic State Dumping (`periodic_state_logger`)**: Periodically serializes full conversation state and metadata into `agent_state.json`. Uses atomic file replacements (`.tmp` write followed by `os.replace`) to ensure zero read-collision for external monitoring scripts.
+* **Asynchronous Client Engine (`client.py`)**: Built on `httpx.AsyncClient` with custom header management (`X-Api-Key`), handling non-blocking API communications with Radarr.
 
-Franchise & Collection Automation: Resolves TMDB movie collections to locate and queue entire film series.
+---
 
-Architecture & System Workflow
+## 2. Infrastructure & Service Topology
 
-The system uses a ReAct (Reasoning + Acting) loop implemented in LangGraph to process incoming query strings, evaluate potential tool usage, execute asynchronous tools, and construct final responses.
+The media management stack is containerized using Docker Compose to ensure network isolation, persistent storage, and reproducible deployment.
 
-                       +-------------------------+
-                       |      User Terminal      |
-                       +------------+------------+
-                                    |
-                                    v
-                        +-----------------------+
-                        |  LangGraph ReAct Loop |
-                        |     (agent.py)        |
-                        +-----------+-----------+
-                                    |
-           +------------------------+------------------------+
-           |                                                 |
-           v                                                 v
-+----------------------+                         +-----------------------+
-| Local Ollama Model   |                         |  FastMCP Server       |
-| (qwen2.5:3b)         |                         |  (MCP Adapter)        |
-+----------------------+                         +-----------+-----------+
-                                                             |
-                                                             v
-                                                 +-----------------------+
-                                                 | Async Radarr Client   |
-                                                 | (client.py)           |
-                                                 +-----------+-----------+
-                                                             |
-                                                             v
-                                                 +-----------------------+
-                                                 | Docker Media Stack    |
-                                                 | Radarr | qBittorrent  |
-                                                 | Prowlarr | FlareSolv. |
-                                                 +-----------------------+
+### Service Matrix
 
+| Service | Port | Description |
+| :--- | :--- | :--- |
+| **Radarr** | `7878` | Movie library management, quality profiles, metadata tracking, and disk mapping |
+| **qBittorrent** | `8081` (WebUI)<br>`6881` (Peer) | BitTorrent download client for handling media retrieval tasks |
+| **Prowlarr** | `9696` | Indexer management platform connected to torrent and usenet providers |
+| **FlareSolverr** | `8191` | Cloudflare challenge solver proxy for Prowlarr indexers |
 
-Infrastructure Topology & Services
+### Directory Mapping Structure
 
-The application relies on Docker Compose to orchestrate background indexers and downstream download clients:
+* `/Media/downloads`: Shared volume between qBittorrent and Radarr for completed downloads.
+* `/Media/Movies`: Target library storage directory monitored and organized by Radarr.
+* Config directories (`/config`): Stored locally per service to maintain persistent database state across container restarts.
 
-Radarr (Port 7878): Manages movie library metadata, monitored status, quality profiles, and movie addition commands.
+---
 
-qBittorrent (Port 8081 WebUI, Port 6881 Torrenting): Download client handling torrent retrieval.
+## 3. Directory Layout
 
-Prowlarr (Port 9696): Indexer proxy management integrating indexer search with Radarr.
+```text
+.
+├── agent.py            # LangGraph agent loop, FastMCP converter, and state logger
+├── client.py           # Asynchronous Radarr v3 API HTTP client
+├── schemas.py          # Pydantic state models, action responses, and lookup schemas
+├── prompts.py          # System prompt, operational constraints, and few-shot examples
+├── log.py              # Logging setup and log level suppression for HTTP clients
+├── docker-compose.yml  # Container orchestration for media automation stack
+├── pyproject.toml      # Dependency definitions and project metadata
+└── README.md           # Technical documentation
+```
 
-FlareSolverr (Port 8191): Cloudflare challenge solver supporting Prowlarr indexer queries.
+---
 
-Tech Stack & Core Dependencies
+## 4. Setup & Deployment Guide
 
-Programming Language: Python >= 3.13
+### Prerequisites
 
-Agent Orchestration: LangGraph, LangChain, langchain-ollama, fastmcp
+* Linux / macOS / Windows with WSL2
+* Python `>=3.13`
+* Docker and Docker Compose
+* Ollama installed and running locally
 
-Model Backend: Ollama (qwen2.5:3b)
+### Step 1: Clone Repository & Install Dependencies
 
-Tokenization: Transformers (Qwen/Qwen2.5-3B)
+```bash
+git clone https://github.com/your-username/Radarr-Agent.git
+cd Radarr-Agent
 
-Network & Transport: httpx, HTTP FastMCP protocol
-
-Package Management: uv or standard pip
-
-Prerequisites & Installation
-
-1. Prerequisites
-
-Before setting up Radarr-Agent, ensure the following tools are operational on your host system:
-
-Docker and Docker Compose
-
-Python 3.13 or higher
-
-Ollama running locally with the target model downloaded:
-
-ollama run qwen2.5:3b
-
-
-2. Infrastructure Deployment
-
-Spin up the local media stack using Docker Compose:
-
-docker compose up -d
-
-
-Confirm that all services are operational:
-
-Radarr interface: http://localhost:7878
-
-qBittorrent interface: http://localhost:8081
-
-Prowlarr interface: http://localhost:9696
-
-FlareSolverr interface: http://localhost:8191
-
-3. Environment Configuration
-
-Create a .env file in the root project directory specifying your local credentials:
-
-RADARR_URL=http://localhost:7878
-RADARR_API=your_radarr_api_key_here
-
-
-4. Dependency Installation
-
-Clone the repository and install required packages:
-
-git clone https://github.com/your-username/radarr-agent.git
-cd radarr-agent
-
-# Installing dependencies via uv
+# Using uv (Recommended)
 uv sync
 
-# Alternatively, using standard pip
+# Using standard pip
 pip install -r pyproject.toml
+```
 
+### Step 2: Start Container Stack
 
-Project Structure
+```bash
+docker compose up -d
+```
 
-.
-├── agent.py          # Entry point containing the LangGraph ReAct workflow and atomic state logger
-├── client.py         # Asynchronous Radarr v3 API client wrapper built with HTTPX
-├── schemas.py        # Pydantic models defining input/output parameters for agent tools and state
-├── prompts.py        # Core system prompts, operational rules, and few-shot guidance
-├── log.py            # Logging configuration and HTTP client filter settings
-├── docker-compose.yml# Container orchestration for media microservices
-└── pyproject.toml    # Project configuration and dependency specifications
+Verify that all services are running correctly:
 
+```bash
+docker compose ps
+```
 
-Operational Workflow & Rules
+### Step 3: Configure Environment Variables
 
-The agent operates under specific constraints defined in prompts.py:
+Create a `.env` file in the project root:
 
-Ready to Watch Status: A movie is considered playable only if has_file == True. If in_library == True but has_file == False, the agent reports that the item is downloading or monitored.
+```env
+RADARR_URL=http://localhost:7878
+RADARR_API=your_radarr_api_key_here
+```
 
-Targeted Search Prioritization: The agent always uses search_movie(term=...) for specific queries and reserves list_library_movies strictly for broad catalog requests.
+*Note: Obtain your API Key from Radarr via Settings -> General -> API Key.*
 
-Explicit User Confirmation: The agent requests confirmation before invoking mutation commands such as add_movie_to_library or delete_movie_from_library.
+### Step 4: Pull Model & Run MCP Server
 
-Usage Example
+Pull the required language model into Ollama:
 
-Ensure the FastMCP tool server is listening at http://127.0.0.1:8000/mcp.
+```bash
+ollama pull qwen2.5:3b
+```
 
-Launch the agent CLI:
+Ensure your FastMCP server hosting the Radarr tools is running at `http://127.0.0.1:8000/mcp`.
 
+### Step 5: Start Radarr-Agent CLI
+
+```bash
 python -m agent
+```
 
+---
 
-Sample interaction:
+## 5. Operational Logic & Rules
 
+Radarr-Agent operates under strict logic rules to ensure accurate state reporting and prevent unintended mutations:
+
+1. **"Ready to Watch" Distinction**:
+   * `has_file == True`: Movie is downloaded, stored on disk, and ready for immediate viewing.
+   * `in_library == True` & `has_file == False`: Movie is monitored/queued in Radarr, but currently downloading or missing files. Cannot be watched yet.
+   * `in_library == False`: Movie is not present in the system.
+
+2. **Targeted vs. Global Tool Invocation**:
+   * `search_movie(term)`: Used for title lookup, status checking, or pre-addition verification.
+   * `list_library_movies()`: Used strictly when the user requests an overall summary of the collection.
+   * `add_movie_to_library(tmdb_id)`: Requires explicit user confirmation before execution.
+   * `delete_movie_from_library(id)`: Invoked strictly on explicit removal requests.
+
+---
+
+## 6. Example CLI Session
+
+```text
 ==================================================
-AI Chatbot Initialized (Type 'exit' or 'quit' to stop)
-Dumping state to 'agent_state.json'
+🤖 AI Chatbot Initialized (Type 'exit' or 'quit' to stop)
+📁 Dumping state to 'agent_state.json'
 ==================================================
 
 You: Do we have Inception ready to watch?
 AI: Yes, Inception (2010) is in your library and ready to watch.
+
+You: Is Gladiator downloaded?
+AI: Gladiator (2000) is in your library, but it has not finished downloading yet and is not ready to watch.
 
 You: Can we watch Interstellar tonight?
 AI: Interstellar is currently not in your movie library. Would you like me to add it for you?
 
 You: Yes, please add it.
 AI: Interstellar (2014) has been added to Radarr and is now queued for downloading.
+```
 
+---
 
-Troubleshooting
+## 7. Troubleshooting & Common Issues
 
-MCP Server Connection Error: Verify that the FastMCP server is active and accessible on port 8000.
+* **MCP Client Connection Error**: Ensure the FastMCP server process is active on port `8000` before starting `agent.py`.
+* **Out of Memory / Context Error**: Ensure Ollama has sufficient RAM/VRAM allocated for `qwen2.5:3b`.
+* **API Authentication Failures**: Double check `RADARR_API` in `.env` and verify Radarr is reachable at `http://localhost:7878/api/v3/system/status`.
 
-Tokenizer Warning or Missing Model: Ensure access to HuggingFace for downloading Qwen/Qwen2.5-3B tokenizer files upon initial initialization.
+---
 
-Radarr API Connection Failures: Verify that RADARR_API in .env matches the API key found under Settings > General in your Radarr Web UI.
+## 8. Conclusion & Engineering Lessons
+
+Building Radarr-Agent was a journey through the realities of stateful, local-first AI development. Moving away from standard cloud APIs toward running everything on local hardware introduced distinct engineering challenges:
+
+* **Handling Tool Schemas Dynamically**: Adapting MCP schemas into LangChain tools without blocking the asyncio event loop required deep debugging into function signatures and dynamic type instantiation.
+* **Token Management Precision**: Small local models like `qwen2.5:3b` have strict context windows. Relying on rough word counts led to unexpected truncation. Implementing exact token counting via HuggingFace's tokenizer was a key turning point for system reliability.
+* **Async Synchronization**: Coordinating HTTP clients, file logging, terminal user inputs, and LangGraph streams asynchronously required careful handling of locks and background tasks to keep execution smooth.
+
+Ultimately, building Radarr-Agent demonstrated that with the right architecture, self-hosted local agents can deliver private, precise, and practical automation without relying on external cloud infrastructure.
